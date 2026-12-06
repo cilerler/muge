@@ -85,6 +85,15 @@ docker compose -f .\docker-compose.dapr.yml -p "muge-dapr" down
 docker compose down
 ```
 
+## Telemetry ingestion (OTLP & Prometheus)
+
+Alloy receives OTLP traces, metrics, and logs on gRPC port `4317` and HTTP port `4318`:
+
+- `http://localhost:4317` (or `http://localhost:4318`) when the application runs on the host.
+- `http://otel-collector:4317` (via the `otel-collector` network alias on `alloy`) or `http://alloy:4317` when the application runs in another container on `muge_network`.
+
+Alloy promotes `deployment.environment` (or `deployment.environment.name`) to `env` and `service.name` to `service_name` on Prometheus metric datapoints so series match the standard Grafana dashboard labels. Dapr sidecar metrics (`linqpad-dapr:9090`) are discovered dynamically via Docker labels and scraped only when `linqpad-dapr` is running.
+
 ## Profile ingestion
 
 The full environment starts both Alloy and Pyroscope. Applications instrumented with a Pyroscope SDK send profiles to Alloy at:
@@ -126,7 +135,7 @@ These are the host ports published by the uncommented services. Internal-only po
 | Pyroscope | `4040` | Profiling UI/API |
 | Grafana | `3000` | Observability UI |
 | Aspire Dashboard | `18888`, `18889`, `18890` | UI, OTLP gRPC, and OTLP HTTP |
-| Redis | `6379` | Redis endpoint |
+| Redis | `6379` | Redis endpoint (plaintext; use `ssl=false` for local development) |
 | Redis Insight | `16379` | Redis UI |
 | RabbitMQ | `5672`, `15672` | AMQP and management UI |
 | SQL Server | `1433` | Database endpoint |

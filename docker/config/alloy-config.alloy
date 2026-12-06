@@ -18,9 +18,28 @@ otelcol.receiver.otlp "default" {
 // Batch processor
 otelcol.processor.batch "default" {
 	output {
-		metrics = [otelcol.exporter.prometheus.default.input]
+		metrics = [otelcol.processor.transform.promote_prometheus_labels.input]
 		logs    = [otelcol.exporter.loki.default.input]
 		traces  = [otelcol.exporter.otlp.tempo.input]
+	}
+}
+
+// Copy canonical resource attributes onto metric datapoints so Prometheus series
+// expose `env` and `service_name` labels expected by dashboards.
+otelcol.processor.transform "promote_prometheus_labels" {
+	error_mode = "ignore"
+
+	metric_statements {
+		context = "datapoint"
+		statements = [
+			`set(attributes["env"], resource.attributes["deployment.environment"]) where attributes["env"] == nil and resource.attributes["deployment.environment"] != nil`,
+			`set(attributes["env"], resource.attributes["deployment.environment.name"]) where attributes["env"] == nil and resource.attributes["deployment.environment.name"] != nil`,
+			`set(attributes["service_name"], resource.attributes["service.name"]) where attributes["service_name"] == nil and resource.attributes["service.name"] != nil`,
+		]
+	}
+
+	output {
+		metrics = [otelcol.exporter.prometheus.default.input]
 	}
 }
 
@@ -110,13 +129,44 @@ prometheus.scrape "cadvisor" {
 	forward_to = [prometheus.remote_write.default.receiver]
 }
 
-// Scrape Dapr sidecar metrics
+// Discover and scrape Dapr sidecar metrics only when linqpad-dapr is running
+discovery.relabel "dapr" {
+	targets = discovery.docker.containers.targets
+
+	rule {
+		source_labels = ["__meta_docker_container_name"]
+		regex         = "/linqpad-dapr"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_port_private"]
+		regex         = "3500"
+		action        = "keep"
+	}
+
+	rule {
+		target_label = "__address__"
+		replacement  = "linqpad-dapr:9090"
+	}
+
+	rule {
+		target_label = "deployment_environment"
+		replacement  = "Development"
+	}
+
+	rule {
+		target_label = "env"
+		replacement  = "Development"
+	}
+
+	rule {
+		target_label = "service_name"
+		replacement  = "linqpad-dapr"
+	}
+}
+
 prometheus.scrape "dapr" {
-	targets = [{
-		"__address__"            = "linqpad-dapr:9090",
-		"deployment_environment" = "Development",
-		"env"                    = "Development",
-		"service_name"           = "linqpad-dapr",
-	}]
+	targets    = discovery.relabel.dapr.output
 	forward_to = [prometheus.remote_write.default.receiver]
 }

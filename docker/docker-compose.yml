@@ -3,7 +3,7 @@ services:
 
   plantuml:
     container_name: plantuml
-    image: plantuml/plantuml-server:v1.2026.6
+    image: plantuml/plantuml-server:v1.2026.10
     ports:
       - "8080:8080"
     networks:
@@ -54,7 +54,7 @@ services:
 
   seq:
     container_name: seq
-    image: datalust/seq:2026.1.17083
+    image: datalust/seq:2026.2.17775
     environment:
       ACCEPT_EULA: "Y"
       SEQ_FIRSTRUN_ADMINUSERNAME: "${SEQ_FIRSTRUN_ADMINUSERNAME}"
@@ -71,7 +71,7 @@ services:
 
   alloy:
     container_name: alloy
-    image: grafana/alloy:v1.11.2
+    image: grafana/alloy:v1.22.0
     command:
       - run
       - /etc/alloy/config.alloy
@@ -86,13 +86,15 @@ services:
       - "4318:4318"    # OTLP HTTP receiver
       - "9999:9999"    # Pyroscope SDK profile receiver
     networks:
-      - "muge_network"
+      muge_network:
+        aliases:
+          - "otel-collector"
     restart: "unless-stopped"
 
 
   loki:
     container_name: loki
-    image: grafana/loki:3.5.7
+    image: grafana/loki:3.7.11
     command: [ "-config.file=/etc/loki/local-config.yaml" ]
     volumes:
       - ~/.docker/volumes/muge/loki:/loki
@@ -110,7 +112,7 @@ services:
 
   tempo:
     container_name: tempo
-    image: grafana/tempo:main-736d321
+    image: grafana/tempo:3.1.1
     command: [ "-config.file=/etc/tempo.yaml" ]
     volumes:
       - ~/.docker/volumes/muge/tempo:/tmp/tempo
@@ -131,7 +133,7 @@ services:
 
   prometheus:
     container_name: prometheus
-    image: prom/prometheus:v3.7.2
+    image: prom/prometheus:v3.16.0
     command:
       - --web.enable-remote-write-receiver
       - --config.file=/etc/prometheus/prometheus.yml
@@ -148,9 +150,9 @@ services:
 
   pyroscope:
     container_name: pyroscope
-    image: grafana/pyroscope:1.15.0
+    image: grafana/pyroscope:2.5.0
     volumes:
-      - ~/.docker/volumes/muge/pyroscope:/var/lib/pyroscope
+      - ~/.docker/volumes/muge/pyroscope:/data
     ports:
       - "4040:4040"
     networks:
@@ -160,14 +162,13 @@ services:
 
   grafana:
     container_name: grafana
-    image: grafana/grafana:12.2.1
+    image: grafana/grafana:13.3.2
     environment:
       - GF_PLUGINS_PREINSTALL=grafana-azure-data-explorer-datasource,marcusolsson-json-datasource,redis-datasource
       - GF_PATHS_PROVISIONING=/etc/grafana/provisioning
       - GF_AUTH_ANONYMOUS_ENABLED=true
       - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
       - GF_AUTH_DISABLE_LOGIN_FORM=true
-      - GF_FEATURE_TOGGLES_ENABLE=traceqlEditor
     volumes:
       - ~/.docker/volumes/muge/grafana:/var/lib/grafana
       - ./config/grafana-datasources.yml:/etc/grafana/provisioning/datasources/ds.yaml
@@ -186,7 +187,7 @@ services:
 
 
   aspire:
-    image: "mcr.microsoft.com/dotnet/aspire-dashboard:13.4.2"
+    image: "mcr.microsoft.com/aspire/dashboard:17.0.0"
     container_name: "aspire"
     environment:
       ASPIRE_DASHBOARD_FORWARDEDHEADERS_ENABLED: "true"
@@ -200,7 +201,7 @@ services:
 
 
   redis:
-    image: "docker.io/library/redis:8.2.8"
+    image: "docker.io/library/redis:8.12.0"
     container_name: "redis"
     command:
       - "-c"
@@ -228,7 +229,7 @@ services:
 
 
   redis-insight:
-    image: "docker.io/redis/redisinsight:2.70.1"
+    image: "docker.io/redis/redisinsight:3.10.2"
     container_name: "redis-insight"
     environment:
       RI_REDIS_HOST1: "redis"
@@ -239,7 +240,7 @@ services:
       - "16379:5540"
     volumes:
       - type: "bind"
-        target: "/db"
+        target: "/data"
         source: "${REDISINSIGHT_BINDMOUNT_0}"
         read_only: false
     depends_on:
@@ -251,7 +252,7 @@ services:
 
 
   rabbitmq-init:
-    image: "curlimages/curl:8.10.1"
+    image: "curlimages/curl:8.23.0"
     container_name: "rabbitmq-init"
     command:
       - "sh"
@@ -340,7 +341,7 @@ services:
 
 
   dfm:
-    image: "scaletone/durablefunctionsmonitor.mssql:6.7"
+    image: "scaletone/durablefunctionsmonitor.mssql:6.8"
     container_name: "dfm"
     environment:
       DFM_SQL_CONNECTION_STRING: "data source=tcp://mssql:1433;initial catalog=DurableTaskFramework;persist security info=True;user id=${DFM_USERNAME};password=${DFM_PASSWORD};Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;App=DurableFunctionsMonitor;"
@@ -359,8 +360,8 @@ services:
   #   container_name: cloudbeaver
   #   image: dbeaver/cloudbeaver:25.2.3
   #   environment:
-  #     CB_ADMIN_NAME: "$(CLOUDBEAVER_USERNAME)"
-  #     CB_ADMIN_PASSWORD: "$(CLOUDBEAVER_PASSWORD)"
+  #     CB_ADMIN_NAME: "${CLOUDBEAVER_USERNAME}"
+  #     CB_ADMIN_PASSWORD: "${CLOUDBEAVER_PASSWORD}"
   #     CB_SERVER_NAME: "CloudBeaver Dev"
   #     CB_SERVER_URL: "http://0.0.0.0:8978"
   #     CLOUDBEAVER_APP_SUPPORTS_CUSTOM_CONNECTIONS: "true"
@@ -514,7 +515,7 @@ services:
   # cadvisor:
   #   image: gcr.io/cadvisor/cadvisor:latest
   #   ports:
-  #     - "8080:8080"
+  #     - "18080:8080" # avoid colliding with plantuml (Alloy scrapes cAdvisor via prometheus.exporter.cadvisor)
   #   volumes:
   #     - /var/run/docker.sock:/var/run/docker.sock:ro
   #     - /sys:/sys:ro

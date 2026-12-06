@@ -2,20 +2,14 @@
 
 ## Supported Versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+This repository provides local-development Docker Compose orchestration. Only the latest state on the `main` branch is actively maintained.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+| Version / Branch | Supported |
+| ---------------- | --------- |
+| `main`           | Yes       |
+
+> **Note:** These Compose configurations, development credentials, anonymous Grafana settings, and Docker-socket mounts are intended strictly for local development and must not be deployed to shared or production environments.
 
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
-
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+If you discover a security issue in this repository (for example, exposed credentials, insecure defaults beyond documented local-dev behavior, or unsafe script handling), please report it privately through this repository's **Security → Report a vulnerability** tab (GitHub Security Advisories) rather than opening a public issue.
